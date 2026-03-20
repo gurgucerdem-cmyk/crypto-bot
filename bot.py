@@ -26,7 +26,6 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s',
     level=logging.INFO,
     handlers=[
-        logging.FileHandler('bot.log'),
         logging.StreamHandler()
     ]
 )
@@ -35,8 +34,8 @@ logger = logging.getLogger(__name__)
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 TELEGRAM_TOKEN   = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
-BINANCE_API_KEY  = os.getenv("BINANCE_API_KEY")
-BINANCE_SECRET   = os.getenv("BINANCE_SECRET")
+BINANCE_API_KEY  = os.getenv("BINANCE_API_KEY", "")
+BINANCE_SECRET   = os.getenv("BINANCE_SECRET", "")
 PAPER_TRADING    = os.getenv("PAPER_TRADING", "true").lower() == "true"
 
 COINS = ["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "ADAUSDT"]
@@ -56,20 +55,17 @@ trade_history = []
 last_daily_reset = datetime.now().date()
 
 # ── BINANCE ───────────────────────────────────────────────────────────────────
-def get_binance_client():
-    if BINANCE_API_KEY and BINANCE_SECRET:
-        return Client(BINANCE_API_KEY, BINANCE_SECRET)
-    return None
-
-client = get_binance_client()
+client = None  # Initialized lazily when needed
 
 # ── INDICATORS ────────────────────────────────────────────────────────────────
 def get_klines(symbol: str, limit: int = 100) -> pd.DataFrame:
     if client and not PAPER_TRADING:
         raw = client.get_klines(symbol=symbol, interval=INTERVAL, limit=limit)
     else:
-        # Simulated/paper mode – still fetches real market data for analysis
-        raw = Client("", "").get_klines(symbol=symbol, interval=INTERVAL, limit=limit)
+        # Paper mode – public API, no auth needed
+        import requests
+        url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval=1h&limit={limit}"
+        raw = requests.get(url).json()
 
     df = pd.DataFrame(raw, columns=[
         "time","open","high","low","close","volume",
@@ -384,3 +380,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
